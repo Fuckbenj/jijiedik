@@ -203,6 +203,47 @@ background:radial-gradient(120px 90px at 22% 60%,#ff2233aa,transparent 70%),radi
 .ptsbox b{font:400 34px/1.1 var(--head);color:#fff;text-shadow:0 0 14px var(--acc)}
 .ptsbox span{color:var(--mute);font-size:13px;text-align:right}
 .prz{display:block;padding:14px 16px;border:1px solid var(--line);border-radius:18px;background:var(--card);margin-bottom:10px}
+/* Dark Pass: лента уровней */
+.dpscroll{margin:16px -14px 0;padding:6px 14px 10px;overflow-x:auto;scrollbar-width:none}
+.dpscroll::-webkit-scrollbar{display:none}
+.dptrack{display:flex;min-width:max-content;padding-top:4px}
+.dpn{width:78px;flex:none;text-align:center;position:relative}
+.dpn:before{content:"";position:absolute;top:20px;left:-50%;width:100%;height:2px;background:var(--line);border-radius:2px}
+.dpn:first-child:before{display:none}
+.dpn.ok:before,.dpn.nx:before{background:var(--acc);box-shadow:0 0 10px #ff223380}
+.dpn i{display:flex;width:40px;height:40px;margin:0 auto;border-radius:50%;align-items:center;justify-content:center;
+font-style:normal;font-size:13px;font-weight:600;color:var(--mute);background:var(--card);border:1px solid var(--line);position:relative;z-index:1}
+.dpn.gift i{border-radius:13px}
+.dpn.ok i{background:var(--acc);border-color:transparent;color:#fff;box-shadow:0 0 14px #ff223377}
+.dpn.nx i{background:#1b0a0e;border:2px solid var(--acc);color:#fff;transform:scale(1.12);box-shadow:0 0 0 6px #ff22331a,0 0 22px #ff2233aa}
+.dpn small{display:block;font-size:10.5px;color:var(--mute);margin-top:9px;line-height:1.25;padding:0 3px}
+.dpn.ok small{color:#ffffffa6}.dpn.nx small{color:#fff;font-weight:600}
+.dphero{position:relative;overflow:hidden;margin-top:16px;padding:18px 18px 16px;border-radius:20px;
+border:1px solid var(--acc);background:linear-gradient(135deg,#2a0a10,#140a0c);box-shadow:0 0 22px #ff223344}
+.dphero .bg{position:absolute;right:12px;top:-6px;font:400 70px/1 var(--head);color:#ffffff0f;letter-spacing:-.03em}
+.dphero small{display:block;color:var(--mute);font-size:11px;letter-spacing:.16em;text-transform:uppercase}
+.dphero b{display:block;font-size:17px;font-weight:600;line-height:1.3;margin-top:8px;position:relative}
+.dphero p{color:var(--mute);font-size:12.5px;margin:12px 0 0;line-height:1.45}
+.dplist{margin-top:4px}
+.dplist .r{display:flex;justify-content:space-between;gap:12px;align-items:baseline;padding:11px 2px;border-top:1px solid #ffffff0d;font-size:13.5px;color:#ffffff4d}
+.dplist .r:first-child{border-top:0}
+.dplist .r em{font-style:normal;font-size:11.5px;color:#ffffff33;letter-spacing:.04em}
+.dplist .r.ok{color:#ffffffad}.dplist .r.ok em{color:var(--acc)}
+.dplist .r.nx{color:#fff;font-weight:600}.dplist .r.nx em{color:var(--acc)}
+.dplist .r.gift span:after{content:" ◆";color:#ffb340;font-size:10px}
+.dpvip{display:inline-block;padding:3px 10px;border-radius:8px;border:1px solid #ffb34066;color:#ffc46a;font:600 11px var(--body);letter-spacing:.14em;text-transform:uppercase}
+/* карточка пасса в профиле */
+.dpcard{display:block;width:100%;text-align:left;background:none;border:1px solid var(--line);border-radius:18px;padding:15px 17px 16px}
+.dpcard .r{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.dpcard .k{font-size:10.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--mute)}
+.dpcard .lv{font:400 28px/1 var(--head);color:#fff;margin-top:7px}
+.dpcard .lv em{font-style:normal;font-size:13px;color:var(--mute);margin-left:3px}
+.dpticks{display:flex;gap:3px;margin:13px 0 11px}
+.dpticks i{flex:1;height:4px;border-radius:2px;background:#ffffff14}
+.dpticks i.on{background:var(--acc);box-shadow:0 0 7px #ff223373}
+.dpticks i.nx{background:#ff22336b}
+.dpcard .nx{font-size:12.5px;color:var(--mute)}.dpcard .nx b{color:var(--ink);font-weight:600}
+.dpcard .ar{color:var(--acc);font-size:20px;line-height:1}
 .prz code{background:#ffffff14;border-radius:8px;padding:2px 8px;letter-spacing:.14em;font-size:15px;color:#fff}
 .cs-bar{display:flex;justify-content:space-between;gap:10px;width:100%;max-width:520px;padding:10px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card);font-size:13px;color:var(--mute)}
 .cs-bar b{color:#fff;font-weight:600}
@@ -495,6 +536,7 @@ const views = {
   return `<div class="top"><div class="brand"><img class="av" src="${AVATAR}" alt=""><h1 class="logo">Dark Puff</h1></div><span class="age">18+</span></div>
   <div class="hero">${mas()}</div>
   <button class="city" data-go="tasks" style="margin:6px 0 4px"><span><b>Задания</b><small>Как заработать скидки и подарки</small></span><i>›</i></button>
+  ${passOn() ? `<button class="city" data-go="pass" style="margin:0 0 4px"><span><b>Dark Pass</b><small>${PTS.loaded ? "Уровень " + PASS.level + " из " + PASS.max + (PASS.level >= PASS.max ? " · пасс пройден" : " · следующий за новый заказ") : "Уровни и подарки за заказы"}</small></span><i>›</i></button>` : ""}
   ${ORDER_ENDPOINT ? `<button class="city" data-go="reviews" style="margin:0 0 4px"><span><b>Отзывы покупателей</b><small id="rvsub">${REV.count ? "★ "+REV.avg.toFixed(1)+" · отзывов: "+REV.count : "Что говорят покупатели"}</small></span><i>›</i></button>` : ""}
   ${chips()}
   ${(()=>{ const hits = products.filter(p=>p.hit&&inCat(p)), news = products.filter(p=>p.new&&inCat(p));
@@ -547,6 +589,13 @@ const views = {
    <div class="row" style="margin-top:8px"><span class="st ${r.status==="active"?"ok":"no"}">${r.status==="active"?"Можно применить":"Использована"}</span></div>
    ${r.status==="active"?`<p class="hint" style="margin:8px 2px 0">Выберите её на последнем шаге оформления заказа.</p>`:""}</div>`).join("") : "";
   return `<h1>${u?escH(u.first_name):"Профиль"}</h1>${ptsHtml}${rws}${prz}<h2>Заказы</h2>` + (list || `<div class="info">Заказов пока нет. Когда вы оформите заказ, он появится здесь.</div>`)
+   + (passOn() ? (() => { const lv = PASS.level, mx = PASS.max, nx = passList().find(r => r.n === lv + 1), vip = PASS.vip_until * 1000 > Date.now();
+       return `<h2>Dark Pass</h2><button class="dpcard" data-go="pass">
+        <div class="r"><div><div class="k">Уровень</div><div class="lv">${PTS.loaded ? String(lv).padStart(2, "0") : "··"}<em>/ ${mx}</em></div></div>
+          ${vip ? `<span class="dpvip">V.I.P · ${vipLeft()} дн.</span>` : ""}</div>
+        <div class="dpticks">${Array.from({length:mx}, (_, i) => `<i class="${i < lv ? "on" : i === lv ? "nx" : ""}"></i>`).join("")}</div>
+        <div class="r"><span class="nx">${lv >= mx ? "Все награды получены" : nx ? `Следующая: <b>${escH(nx.name)}</b>` : "Награды за каждый заказ"}</span><span class="ar">›</span></div>
+       </button>`; })() : "")
    + (S.isManager ? `<h2>Менеджер</h2><a class="city" href="orders.html" style="text-decoration:none;color:inherit"><span><b>Панель заказов</b><small>Заказы вашего города</small></span><i>›</i></a>` : "")
    + (S.isCatalog ? `<h2>Каталог</h2><a class="city" href="editor.html" style="text-decoration:none;color:inherit"><span><b>Редактор каталога</b><small>Товары, цены, фото, остатки</small></span><i>›</i></a>` : "") + `<h2>Поддержка</h2><button class="city" data-support><span><b>Написать в поддержку</b><small>Вопросы по заказу и товарам</small></span><i>›</i></button>`;
  }
@@ -555,7 +604,16 @@ const views = {
 /* ===== Баллы: всё хранится на сервере (телефон баллы подделать не может) ===== */
 const API = p => ORDER_ENDPOINT.replace(/\/order$/, p);
 const PTS = {points:0, pending:0, prizes:[], rewards:[], loaded:false, cfg:{ppi:10, case_cost:50, step_pts:100, step_eur:5}};
-const canPts = () => !!(ORDER_ENDPOINT && tg && tg.initData);
+// Dark Pass: уровень даётся за каждый выданный заказ, на каждом уровне своя награда
+// on приходит с сервера: пока в order_server.py стоит PASS_LIVE = False, пасс видят только админы
+const PASS = {on:false, level:0, max:15, vip_until:0, levels:[]};
+const passOn = () => DEMO || PASS.on;
+/* Режим просмотра для владельца: открыть сайт со ссылкой ...?preview=СЛОВО и увидеть баллы,
+   награды и Dark Pass с выдуманными данными, не заходя в Telegram. Клиентам ссылку не давайте.
+   Слово можно поменять здесь: */
+const PREVIEW_WORD = "darkpass";
+const DEMO = (() => { try{ return new URLSearchParams(location.search).get("preview") === PREVIEW_WORD; }catch(e){ return false; } })();
+const canPts = () => DEMO || !!(ORDER_ENDPOINT && tg && tg.initData);
 function showBanned(){
   if(document.getElementById("banScreen")) return;
   const d = document.createElement("div"); d.id = "banScreen";
@@ -569,17 +627,36 @@ async function apiPost(path, body){
   if(r.status === 403 && j.error === "banned") showBanned();
   return {r, j};
 }
+function demoFill(){                                   // выдуманные данные только для режима просмотра
+  const lv = 4, names = ["Бесплатная жидкость или картридж на выбор","Скидка −10%","Скидка −5%","Скидка −10%","Бесплатная жидкость или картридж на выбор",
+    "Скидка −15%","Скидка −5%","Скидка −15%","Скидка −5%","Бесплатная жидкость или подик на выбор","Скидка −25%","Скидка −5%","Скидка −25%","Скидка −5%",
+    "Набор себе или другу (подик + жижа), VIP на месяц и толстовка Dark Puff"];
+  const pct = {"Скидка −5%":5, "Скидка −10%":10, "Скидка −15%":15, "Скидка −25%":25};
+  PASS.on = true; PASS.level = lv; PASS.max = 15; PASS.vip_until = 0;
+  PASS.levels = names.map((name, i) => ({n:i + 1, name, free:!pct[name]}));
+  PTS.points = 180; PTS.pending = 20; PTS.prizes = []; PTS.loaded = true;
+  PTS.rewards = PASS.levels.slice(0, lv).map((r, i) => ({id:i + 1, kind:pct[r.name] ? "disc" + pct[r.name] : "free_liq",
+    name:r.name, percent:pct[r.name] || 0, status:"active", when:"сегодня"}));
+  if(!document.getElementById("demoBadge")){
+    const d = document.createElement("div"); d.id = "demoBadge";
+    d.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:99998;background:#ffb340;color:#1a0d00;font:600 12px system-ui;text-align:center;padding:6px 10px";
+    d.textContent = "Режим просмотра: данные выдуманные, заказы не отправляются";
+    document.body.appendChild(d);
+  }
+}
 async function loadMe(){
+  if(DEMO){ demoFill(); render(); return; }
   if(!canPts()) return;
   try{
     const {r, j} = await apiPost("/me");
     if(!r.ok || !j.ok) return;
     const wasCat = !!S.isCatalog; S.isCatalog = !!j.can_catalog; if(wasCat !== S.isCatalog && S.tab === "profile" && !S.co) render();
     PTS.points = j.points; PTS.pending = j.pending; PTS.prizes = j.prizes || []; PTS.rewards = j.rewards || []; PTS.cfg = j.config || PTS.cfg; PTS.loaded = true;
+    if(j.dark_pass){ PASS.on = !!j.dark_pass.on; PASS.level = j.dark_pass.level || 0; PASS.max = j.dark_pass.max || 15; PASS.vip_until = j.dark_pass.vip_until || 0; PASS.levels = j.dark_pass.levels || []; }
     (j.orders||[]).forEach(x => { const o = S.orders.find(y => y.n === x.id); if(!o) return;
       if(x.status === "done"){ o.status = "done"; o.reviewed = !!x.reviewed; } else if(x.status === "cancelled" && o.status !== "cancel"){ o.status = "cancel"; o.cancelledAt = o.cancelledAt || Date.now(); } });
     save();
-    if(S.tab === "cases") CASES.refresh(); else if(S.tab === "profile" && !S.co) render();
+    if(S.tab === "cases") CASES.refresh(); else if(["profile", "pass", "home"].includes(S.tab) && !S.co) render();
   }catch(e){}
 }
 document.addEventListener("visibilitychange", () => { if(!document.hidden){ loadMe(); loadCatalog(); } });
@@ -1014,6 +1091,7 @@ function sendToManager(o){
 }
 async function submitOrder(){
   const c = S.co; if(c.sending) return;
+  if(DEMO){ toast("Режим просмотра: заказ не отправляется"); return; }
   const city = c.city, ship = shipCost(), u = tgUser();
   const rw = c.reward ? activeReward(c.reward) : null;
   const rdisc = rw ? rewardDisc(c.reward, cartSum()) : 0;
@@ -1156,6 +1234,29 @@ views.reviews = () => `<button class="back" data-go="home">← Назад</butto
   + (REV.items.length ? REV.items.map(v => `<div class="prz"><div class="row"><b>${escH(v.name)}</b><span class="sub" style="margin:0">${escH(v.when)}</span></div>
      <div style="color:#ffb340;font-size:17px;margin:6px 0;letter-spacing:2px">${stars(v.rating)}</div><div style="white-space:pre-wrap;word-break:break-word">${escH(v.text)}</div></div>`).join("")
     : `<div class="info" style="text-align:center">${REV.loaded ? "Пока нет отзывов. Станьте первым: оформите заказ и оставьте отзыв в профиле." : (ORDER_ENDPOINT ? "Загружаем отзывы…" : "Отзывы недоступны.")}</div>`);
+const passList = () => PASS.levels.length ? PASS.levels : Array.from({length:15}, (_, i) => ({n:i + 1, name:"…", free:false}));
+const vipLeft = () => Math.ceil((PASS.vip_until * 1000 - Date.now()) / 86400000);
+const passShort = (name, n) => { const m = /(\d+)\s*%/.exec(name); return m ? "−" + m[1] + "%" : n === 15 ? "Финал" : /подик/i.test(name) ? "Подик" : "Подарок"; };
+views.pass = () => {
+  if(!passOn()) return `<button class="back" data-go="home">← Назад</button><h1>Dark Pass</h1>
+    <div class="info">Dark Pass работает, когда магазин открыт через Telegram.</div>`;
+  const lv = PASS.level, mx = PASS.max, done = lv >= mx, list = passList(), next = list.find(r => r.n === lv + 1);
+  const nodes = list.map(r => {
+    const st = r.n <= lv ? "ok" : r.n === lv + 1 ? "nx" : "";
+    return `<div class="dpn ${st}${r.free ? " gift" : ""}"><i>${st === "ok" ? "✓" : r.free ? "◆" : r.n}</i><small>${escH(passShort(r.name, r.n))}</small></div>`;
+  }).join("");
+  const rows = list.map(r => {
+    const st = r.n <= lv ? "ok" : r.n === lv + 1 ? "nx" : "";
+    return `<div class="r ${st}${r.free ? " gift" : ""}"><span>${escH(r.name)}</span><em>${String(r.n).padStart(2, "0")}</em></div>`;
+  }).join("");
+  return `<button class="back" data-go="home">← Назад</button><h1>Dark Pass</h1>
+   <div class="dpscroll" id="dpscroll"><div class="dptrack">${nodes}</div></div>
+   <div class="dphero"><div class="bg">${PTS.loaded ? String(lv).padStart(2, "0") : "··"}</div>
+     <small>${done ? "Пасс пройден" : "Уровень " + lv + " из " + mx + " · следующая награда"}</small>
+     <b>${done ? (PASS.vip_until * 1000 > Date.now() ? "V.I.P на " + vipLeft() + " дн., набор и толстовка Dark Puff" : "Все награды получены") : next ? escH(next.name) : "—"}</b>
+     <p>Один выданный заказ — один уровень, сколько бы товаров в нём ни было. Награда ждёт в профиле: выберите её на последнем шаге оформления. Подарок добавит менеджер при выдаче.</p></div>
+   <h2>Все уровни</h2><div class="dplist">${rows}</div>`;
+};
 const RV = {order:0, rating:0, text:"", sending:false};
 function rvRender(){
   const el = $("#rv"); if(!el) return;
@@ -1257,7 +1358,7 @@ function setPat(){
   document.body.dataset.tab = S.tab;
   document.querySelectorAll(".city[data-open]").forEach(el=>{ if(el.dataset.open) el.style.setProperty("--cp", cityTile(el.dataset.open,"card")); });
   if(S.tab==="cities"){ $("#pat").style.backgroundImage = "none"; $("#pat").style.opacity = ""; return; }   // на вкладке «Города» фон без значков, только градиент
-  $("#pat").style.backgroundSize = ""; $("#pat").style.opacity = "";
+  $("#pat").style.backgroundSize = ""; $("#pat").style.opacity = S.tab === "pass" ? ".12" : "";   // на экране Dark Pass фон тише, чтобы лестница читалась
   const key = PATTERNS[S.tab] ? S.tab : "home";
   if(!patCache[key]){
     const g = PATTERNS[key].map(([n,x,y,r,s])=>`<g transform="translate(${x} ${y}) rotate(${r}) scale(${s})">${ICONS[n]}</g>`).join("");
@@ -1276,6 +1377,8 @@ function render(){
   const s=$("#sort"); if(s) s.onchange=e=>{S.sort=e.target.value;render()};
   const o=$("#order"); if(o) o.onclick=openCheckout;
   if(S.tab==="cases") CASES.mount($("#casesMount")); else CASES.pause();
+  if(S.tab==="pass"){ const sc = $("#dpscroll"), nd = sc && sc.querySelectorAll(".dpn")[Math.max(0, PASS.level - 1)];
+    if(nd) sc.scrollLeft = Math.max(0, nd.offsetLeft - 90); }
   setPat();
   sheet();
 }
@@ -1303,7 +1406,7 @@ document.addEventListener("click",e=>{
   const t=e.target.closest("[data-go],[data-cat],[data-add],[data-dec],[data-open],[data-support],[data-cancel],[data-card],[data-close],[data-prize]"); if(!t) return;
   const d=t.dataset;
   if(d.prize){ const p = PTS.prizes.find(x=>x.code===d.prize); if(p){ const url = SUPPORT_LINK+"?text="+encodeURIComponent(prizeText(p)); if(tg && tg.openTelegramLink) tg.openTelegramLink(url); else window.open(url,"_blank"); } return; }
-  if(d.go){S.tab=d.go;if(d.go==="cities")S.open=null;window.scrollTo(0,0);if(d.go==="profile"||d.go==="cases")loadMe()}
+  if(d.go){S.tab=d.go;if(d.go==="cities")S.open=null;window.scrollTo(0,0);if(d.go==="profile"||d.go==="cases"||d.go==="pass")loadMe()}
   else if(d.cancel){cancelOrder(+d.cancel);return}
   else if(d.card){S.detail=+d.card}
   else if(d.close!==undefined){S.detail=null}
@@ -1317,6 +1420,7 @@ document.addEventListener("click",e=>{
 try{ const cc = JSON.parse(localStorage.getItem("dp_cat") || "null"); if(cc) applyCatalog(cc); }catch(e){}
 render();
 loadCatalog(true);
+if(canPts()) loadMe();        // сразу знаем уровень Dark Pass и баллы, чтобы главная показывала их без захода в профиль
 // Менеджерам в профиле показывается вход в панель заказов (проверяет сервер по подписи Telegram)
 (function checkManager(){
   if(!ORDER_ENDPOINT || !tg || !tg.initData) return;
