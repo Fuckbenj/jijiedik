@@ -103,6 +103,7 @@ function card(o){
     const b = el("b","", (cl.first_name ? cl.first_name + " · " : "")); b.append(a); whoRow.append(b); }
   else whoRow.append(el("b","", who));
   c.append(whoRow, kv("ID клиента", String(cl.id)));
+  if (o.lvl || o.vip) c.append(kv("Dark Pass", "уровень " + (o.lvl || 0) + " из 15" + (o.vip ? " · V.I.P" : "")));
 
   const box = el("div","items");
   (o.items || []).forEach(i => box.append(kv(i.name, "× " + i.qty)));
