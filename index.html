@@ -70,6 +70,10 @@ background:radial-gradient(circle at 50% 40%,#5a0d16,#1a080a 75%)}
 .foot{display:flex;justify-content:space-between;align-items:flex-end;margin-top:auto;padding:10px 4px 0 6px}
 .price{font-weight:700;font-size:17px}.old{font-size:12px;color:var(--mute);text-decoration:line-through}
 .add{width:40px;height:40px;border-radius:12px;background:var(--acc);color:#fff;font-size:22px;box-shadow:0 0 14px #ff223377;transition:transform .15s}
+.card.out .pic{opacity:.42;filter:grayscale(.6)}
+.card.out .name,.card.out .price{opacity:.6}
+.card.out .add{background:#2a1014;color:var(--mute);box-shadow:none}
+.card.out .nost{color:#ff6b77;font-weight:600}
 .add:active{transform:scale(.86)}
 .hs{display:flex;gap:12px;overflow-x:auto;padding:2px 2px 10px;scrollbar-width:none}.hs .card{min-width:166px}
 .empty{text-align:center;padding:20px 10px}
@@ -417,7 +421,7 @@ async function loadCatalog(force){
   }catch(e){}
   clearTimeout(tm); _catBusy = false;
 }
-const stockTxt = p => p.stock === 0 ? "нет в наличии" : "в наличии: " + p.stock + " шт";
+const stockTxt = p => p.stock === 0 ? `<span class="nost">нет в наличии</span>` : "в наличии: " + p.stock + " шт";
 
 const tg = window.Telegram && window.Telegram.WebApp;
 if (tg) { tg.ready(); tg.expand(); try{tg.setHeaderColor("#070304");tg.setBackgroundColor("#070304")}catch(e){} }
@@ -455,7 +459,7 @@ function pic(p){
   return `<div class="pic${p.image?" has-img":""}">${svg}${p.image?`<img src="${p.image}" alt="${p.name}" loading="lazy" onerror="this.remove();this.parentNode&&0">`:""}</div>`;
 }
 function card(p){
-  return `<div class="card" data-card="${p.id}">
+  return `<div class="card${p.stock === 0 ? " out" : ""}" data-card="${p.id}">
    ${pic(p)}
    <div class="name">${p.name}</div><div class="sub">${cityName(p.city)} · ${p.sub}</div>
    <div class="foot"><div><div class="price">${money(p.price)}</div>${p.cat===LIQUID_CAT?`<div class="sub" style="margin:0 0 0 2px;font-size:11px">${p.stock!==undefined?stockTxt(p):"чем больше, тем дешевле"}</div>`:(p.stock!==undefined?`<div class="sub" style="margin:0 0 0 2px;font-size:11px">${stockTxt(p)}</div>`:"")}</div>
@@ -1042,7 +1046,7 @@ const tabs = [["home","🏠","Главная"],["catalog","▦","Каталог"
 const cartCity = () => { const ids = Object.keys(S.cart); return ids.length ? products.find(p=>p.id==ids[0]).city : null };
 function addToCart(id){
   const pr = products.find(x=>x.id===id);
-  if(pr && pr.stock !== undefined && (S.cart[id]||0) >= pr.stock){ toast("В наличии только "+pr.stock+" шт"); render(); return; }
+  if(pr && pr.stock !== undefined && (S.cart[id]||0) >= pr.stock){ toast(pr.stock ? "В наличии только "+pr.stock+" шт" : "Нет в наличии"); render(); return; }
   if(cartCount() >= MAX_ITEMS){ toast("Максимум "+MAX_ITEMS+" товаров в заказе. Нужно больше? Свяжитесь с менеджером"); render(); return; } S.cart[id]=(S.cart[id]||0)+1; toast("В корзине, босс"); try{ if(tg&&tg.HapticFeedback) tg.HapticFeedback.impactOccurred("light") }catch(e){} render(); }
 function tryAdd(id){
   const p = products.find(x=>x.id===id), cc = cartCity();
@@ -1305,7 +1309,9 @@ function sheet(){
   el.innerHTML = `<div class="bd" data-close></div><div class="sh"><button class="x" data-close aria-label="Закрыть">✕</button>${pic(p)}
    <h1 class="dn">${p.name}</h1><p class="dc">${p.cat} · ${cityName(p.city)}</p><div class="dp">${money(p.price)}</div>${p.cat===LIQUID_CAT?`<p class="hint" style="margin-top:-4px">за 1 шт. Чем больше берёте, тем выгоднее (общая цена за набор):</p><div class="tiers">${Object.entries(LIQUID_TIERS).map(([n,s])=>`<span><b>${n} шт</b> ${s} €</span>`).join("")}</div>`:""}
    ${row("Вид",p.sub)}${row("Крепость",p.strength)}${row("Количество тяг",p.puffs)}${row("В наличии",p.stock!==undefined?(p.stock===0?"нет":p.stock+" шт"):"")}
-   <p class="desc">${p.desc||""}</p><button class="btn" style="width:100%" data-add="${p.id}">В корзину</button></div>`;
+   <p class="desc">${p.desc||""}</p>${p.stock === 0
+     ? `<button class="btn" style="width:100%;background:#2a1014;box-shadow:none;color:var(--mute)" disabled>Нет в наличии</button>`
+     : `<button class="btn" style="width:100%" data-add="${p.id}">В корзину</button>`}</div>`;
 }
 try{ if(tg&&tg.BackButton) tg.BackButton.onClick(()=>{S.detail=null;render()}) }catch(e){}
 // ===== Фоновые узоры (линиями, без заливки) для каждой вкладки =====
