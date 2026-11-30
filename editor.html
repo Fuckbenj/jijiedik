@@ -63,7 +63,7 @@ function el(tag, cls, text){ const e = document.createElement(tag); if (cls) e.c
 const app = $("#app");
 
 let ITEMS = null, CATS = [], TIERS = {}, CITIES = {}, LIQ = "Жижи";
-let EDIT = null, TOPEN = false, MSG = "", MSGOK = true, Q = "", UP = "", CONFIRM = null;
+let EDIT = null, TOPEN = false, MSG = "", MSGOK = true, Q = "", UP = "", CONFIRM = null, BEDIT = null;
 
 const imgUrl = p => !p ? "" : /^\/img\//.test(p) ? API + p : /^images\//.test(p) ? SHOP_SITE + p : "";
 const cityList = () => Object.entries(CITIES).sort((a, b) => ["fra","wie","gie"].indexOf(a[0]) - ["fra","wie","gie"].indexOf(b[0]));
@@ -86,7 +86,99 @@ async function act(payload, okMsg){
   return false;
 }
 
-const newProduct = () => ({id:"", cat:(CATS[0] || LIQ), name:"", sub:"", price:"", color:"#9b6bff", tag:"", puffs:"", strength:"", desc:"", image:"", active:true, stock:{fra:"", wie:"", gie:""}});
+const newProduct = () => ({id:"", cat:(CATS[0] || LIQ), grp:"", name:"", sub:"", price:"", color:"#9b6bff", tag:"", puffs:"", strength:"", desc:"", image:"", active:true, stock:{fra:"", wie:"", gie:""}});
+const newBrand = () => ({brand:{grp:"", cat:(CATS[0] || LIQ), sub:"", price:"", color:"#9b6bff", tag:"", puffs:"", strength:"", desc:"", image:"", active:true},
+  flavors:[{id:"", name:"", stock:{fra:"", wie:"", gie:""}}]});
+// собрать форму бренда из уже существующих товаров
+function brandFrom(fam){
+  const w = fam.find(x => x.image) || fam[0];
+  return {brand:{grp:w.grp, cat:w.cat, sub:w.sub, price:w.price, color:w.color, tag:w.tag, puffs:w.puffs, strength:w.strength,
+                 desc:w.desc, image:w.image, active:w.active !== false},
+          flavors:fam.map(x => ({id:x.id, name:x.name, stock:{fra:x.stock.fra, wie:x.stock.wie, gie:x.stock.gie}}))};
+}
+
+// Форма бренда: общие поля один раз, ниже список вкусов со своими остатками.
+function brandForm(){
+  const B = BEDIT.brand, card = el("div","card");
+  const lab = t => el("div","lab", t);
+  const inp = (key, ph, type) => { const i = el("input","inp"); i.type = type || "text"; i.placeholder = ph;
+    if (type === "number"){ i.step = "0.01"; i.inputMode = "decimal"; }
+    i.value = B[key] === undefined || B[key] === null ? "" : B[key]; i.oninput = () => { B[key] = i.value; }; return i; };
+  const catSel = el("select"), cats = Array.from(new Set(CATS.concat([B.cat].filter(Boolean))));
+  cats.forEach(x => catSel.append(new Option(x, x)));
+  catSel.append(new Option("+ Новая категория…", "__new")); catSel.value = cats.includes(B.cat) ? B.cat : "__new";
+  const catNew = el("input","inp"); catNew.placeholder = "Название новой категории"; catNew.style.display = "none";
+  catSel.onchange = () => { if (catSel.value === "__new"){ catNew.style.display = ""; B.cat = ""; catNew.focus(); } else { catNew.style.display = "none"; B.cat = catSel.value; } };
+  catNew.oninput = () => { B.cat = catNew.value; };
+  const color = el("input"); color.type = "color"; color.value = /^#[0-9a-f]{6}$/i.test(B.color) ? B.color : "#9b6bff";
+  color.style.cssText = "width:60px;height:42px;padding:2px;margin:0 0 8px;border-radius:10px;border:1.5px solid var(--line);background:#0d0506";
+  color.oninput = () => { B.color = color.value; };
+  const tag = el("select"); tag.append(new Option("Без метки", ""), new Option("Хит продаж", "hit"), new Option("Новинка", "new"));
+  tag.value = B.tag || ""; tag.onchange = () => { B.tag = tag.value; };
+  const desc = el("textarea"); desc.rows = 3; desc.placeholder = "Описание (одно на все вкусы)"; desc.value = B.desc || ""; desc.oninput = () => { B.desc = desc.value; };
+  const pv = el("img"); pv.style.cssText = "width:90px;height:90px;object-fit:cover;border-radius:12px;background:#000;margin:0 0 8px;display:" + (B.image ? "block" : "none"); pv.src = imgUrl(B.image);
+  const file = el("input","inp"); file.type = "file"; file.accept = "image/*"; const ust = el("div","msg", UP);
+  file.onchange = async () => {
+    if (!file.files[0]) return; ust.className = "msg"; ust.textContent = "Загружаю фото…";
+    try{
+      const data = await shrinkImage(file.files[0]);
+      const {r, j} = await call("/catalog/upload", {data});
+      if (r.ok && j.ok){ B.image = j.path; pv.src = imgUrl(j.path); pv.style.display = "block"; UP = "Фото загружено. Нажмите «Сохранить»."; ust.className = "msg ok"; }
+      else { UP = errText(r, j); ust.className = "msg err"; }
+    }catch(e){ UP = "Не удалось загрузить фото."; ust.className = "msg err"; }
+    ust.textContent = UP;
+  };
+  const act1 = el("label","ck"); const ac = el("input"); ac.type = "checkbox"; ac.checked = B.active !== false; ac.onchange = () => { B.active = ac.checked; };
+  act1.append(ac, "Показывать в магазине");
+  // вкусы
+  const flBox = el("div");
+  const drawFlavors = () => {
+    flBox.replaceChildren();
+    BEDIT.flavors.forEach((f, idx) => {
+      if (f.remove) return;
+      const row = el("div"); row.style.cssText = "border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:0 0 8px";
+      const ni = el("input","inp"); ni.placeholder = "Вкус, например Pink Lemonade"; ni.value = f.name || ""; ni.oninput = () => { f.name = ni.value; };
+      const st = el("div","st");
+      cityList().forEach(([cid, cname]) => {
+        const w2 = el("div"), i2 = el("input","inp"); i2.type = "number"; i2.min = "0"; i2.inputMode = "numeric"; i2.placeholder = "не продаётся";
+        i2.value = f.stock[cid] === null || f.stock[cid] === undefined ? "" : f.stock[cid];
+        i2.oninput = () => { f.stock[cid] = i2.value; };
+        w2.append(el("small","", cname), i2); st.append(w2);
+      });
+      const del = el("button","gh red", BEDIT.flavors.filter(x => !x.remove).length > 1 ? "Убрать вкус" : "Нужен хотя бы один вкус");
+      del.disabled = BEDIT.flavors.filter(x => !x.remove).length <= 1;
+      del.onclick = () => { if (f.id){ if (!confirm("Удалить вкус «" + (f.name || "") + "» из магазина?")) return; f.remove = true; } else { BEDIT.flavors.splice(idx, 1); } drawFlavors(); };
+      const ac2 = el("div","acts"); ac2.append(del);
+      row.append(ni, st, ac2); flBox.append(row);
+    });
+    const addf = el("button","gh","+ Ещё вкус");
+    addf.onclick = () => { BEDIT.flavors.push({id:"", name:"", stock:{fra:"", wie:"", gie:""}}); drawFlavors(); };
+    flBox.append(addf);
+  };
+  drawFlavors();
+  const save = el("button","btn w", "Сохранить бренд"), cancel = el("button","gh","Отмена"); cancel.style.marginTop = "8px";
+  const fm = el("div","msg");
+  save.onclick = async () => {
+    if (!(B.grp || "").trim()){ fm.className = "msg err"; fm.textContent = "Укажите название бренда."; return; }
+    if (!(B.cat || "").trim()){ fm.className = "msg err"; fm.textContent = "Выберите категорию."; return; }
+    if (!BEDIT.flavors.some(f => !f.remove && (f.name || "").trim())){ fm.className = "msg err"; fm.textContent = "Добавьте хотя бы один вкус."; return; }
+    save.disabled = true; fm.className = "msg"; fm.textContent = "Сохраняю…";
+    const ok = await act({action:"brand", brand:B, flavors:BEDIT.flavors.filter(f => f.remove || (f.name || "").trim())});
+    if (ok){ BEDIT = null; UP = ""; render(); } else { save.disabled = false; fm.className = "msg err"; fm.textContent = MSG; }
+  };
+  cancel.onclick = () => { BEDIT = null; UP = ""; render(); };
+  card.append(el("div","nm", "Бренд и его вкусы"),
+    el("div","sub","В магазине это одна карточка: фото, цена и описание общие, вкус покупатель выбирает внутри."),
+    lab("Название бренда"), inp("grp", "Например: Voex 30 мл 5%"),
+    lab("Категория"), catSel, catNew,
+    lab("Подпись под названием"), inp("sub", "Например: Voex · 30 мл"),
+    lab("Цена, € (у жидкостей считается по наборам)"), inp("price", "Например: 20", "number"),
+    lab("Цвет карточки"), color, lab("Метка"), tag,
+    lab("Крепость"), inp("strength", "Например: 5%"), lab("Количество тяг"), inp("puffs", "Например: 6000 тяг"),
+    lab("Описание"), desc, lab("Фото (одно на все вкусы)"), pv, file, ust,
+    lab("Вкусы и остатки по городам"), flBox, act1, save, cancel, fm);
+  return card;
+}
 
 // фото: уменьшаем в браузере до 900 px
 function shrinkImage(file){
@@ -108,7 +200,9 @@ function render(){
   const bar = el("div","bar");
   const add = el("button","btn","+ Добавить товар"); add.onclick = () => { EDIT = newProduct(); MSG = ""; UP = ""; render(); window.scrollTo(0, 0); };
   const tb = el("button","gh", TOPEN ? "Скрыть цены наборов" : "Цены наборов жижи"); tb.onclick = () => { TOPEN = !TOPEN; render(); };
-  bar.append(add, tb); out.push(bar);
+  const addb = el("button","btn","+ Бренд со вкусами");
+  addb.onclick = () => { BEDIT = newBrand(); EDIT = null; MSG = ""; UP = ""; render(); window.scrollTo(0, 0); };
+  bar.append(add, addb, tb); out.push(bar);
   const m = el("div","msg" + (MSG ? (MSGOK ? " ok" : " err") : ""), MSG); out.push(m);
 
   if (TOPEN){
@@ -121,6 +215,7 @@ function render(){
   }
 
   if (EDIT) out.push(form());
+  if (BEDIT) out.push(brandForm());
 
   const q = Q.trim().toLowerCase();
   const sb = el("input","inp"); sb.placeholder = "Поиск по названию"; sb.value = Q; sb.id = "q";
@@ -131,8 +226,24 @@ function render(){
   if (!items.length) out.push(el("div","sub","Товаров нет."));
   const cats = []; items.forEach(p => { if (!cats.includes(p.cat)) cats.push(p.cat); });
   cats.forEach(cat => {
-    out.push(el("h2","", cat + " · " + items.filter(p => p.cat === cat).length));
-    items.filter(p => p.cat === cat).forEach(p => out.push(productCard(p)));
+    const inCat = items.filter(p => p.cat === cat);
+    out.push(el("h2","", cat + " · " + inCat.length));
+    const seen = [];
+    inCat.forEach(p => {
+      if (p.grp && !seen.includes(p.grp)){
+        seen.push(p.grp);
+        const fam = inCat.filter(x => x.grp === p.grp);
+        const h = el("div","card"), r = el("div","pr"), im = el("img");
+        im.src = imgUrl(fam.find(x => x.image) ? fam.find(x => x.image).image : ""); im.onerror = () => { im.style.visibility = "hidden"; };
+        const g2 = el("div","g");
+        g2.append(el("div","nm", p.grp), el("div","sub", fam.length + " вкус(ов) · одна карточка в магазине · фото и цена общие"));
+        const b = el("button","gh","Изменить бренд целиком");
+        b.onclick = () => { BEDIT = brandFrom(fam); EDIT = null; MSG = ""; UP = ""; render(); window.scrollTo(0, 0); };
+        const ac = el("div","acts"); ac.append(b); g2.append(ac);
+        r.append(im, g2); h.append(r); h.style.borderColor = "var(--acc)"; out.push(h);
+      }
+      out.push(productCard(p));
+    });
   });
   const keepY = window.scrollY;
   app.replaceChildren(...out);
@@ -206,7 +317,7 @@ function form(){
     const ok = await act({action:"save", product:f}); if (ok){ EDIT = null; UP = ""; render(); } else { save.disabled = false; fm.className = "msg err"; fm.textContent = MSG; }
   };
   cancel.onclick = () => { EDIT = null; UP = ""; render(); };
-  card.append(el("div","nm", f.id ? "Изменить товар" : "Новый товар"), lab("Название"), inp("name","Например: Xros 6 mini · Black"), lab("Описание под названием (вид, объём)"), inp("sub","Например: Vaporesso · pod-система"),
+  card.append(el("div","nm", f.id ? "Изменить товар" : "Новый товар"), lab("Бренд (одинаковый бренд = одна карточка со вкусами, можно пусто)"), inp("grp","Например: Voex 30 мл 5%"), lab("Название"), inp("name","Например: Xros 6 mini · Black"), lab("Описание под названием (вид, объём)"), inp("sub","Например: Vaporesso · pod-система"),
     lab("Категория"), catSel, catNew, lab("Цена, € (для жидкостей считается по наборам)"), inp("price","Например: 25","number"), lab("Цвет карточки"), color, lab("Метка"), tag,
     lab("Крепость (необязательно)"), inp("strength","Например: 5%"), lab("Количество тяг (необязательно)"), inp("puffs","Например: 6000 тяг"), lab("Описание"), desc,
     lab("Фото (любое, само уменьшится)"), pv, file, ust, noimg, lab("Остатки по городам"), st, act1, save, cancel, fm);
