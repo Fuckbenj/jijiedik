@@ -74,6 +74,10 @@ background:radial-gradient(circle at 50% 40%,#5a0d16,#1a080a 75%)}
 .card.out .name,.card.out .price{opacity:.6}
 .card.out .add{background:#2a1014;color:var(--mute);box-shadow:none}
 .card.out .nost{color:#ff6b77;font-weight:600}
+.flv{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 14px}
+.fl{padding:9px 13px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:500 13px var(--body)}
+.fl.on{border-color:var(--acc);background:linear-gradient(135deg,#2a0a10,#140a0c);box-shadow:0 0 14px #ff223355}
+.fl.out{opacity:.45;text-decoration:line-through}
 .add:active{transform:scale(.86)}
 .hs{display:flex;gap:12px;overflow-x:auto;padding:2px 2px 10px;scrollbar-width:none}.hs .card{min-width:166px}
 .empty{text-align:center;padding:20px 10px}
@@ -382,6 +386,33 @@ const cityName = id => cities.find(c=>c.id===id).name;
 // Товары, цены, остатки и фото теперь меняются в админ-панели (вкладка «Каталог»). Список выше работает как запасной:
 // он нужен, только если сервер недоступен и на телефоне ещё нет сохранённой копии каталога.
 const imgUrl = u => !u ? null : /^(https?:|images\/)/.test(u) ? u : ORDER_ENDPOINT.replace(/\/order$/, u);
+// Карточка = бренд в одном городе. У товаров с одинаковым полем «бренд» одна карточка и один список вкусов.
+const groups = [];
+function buildGroups(){
+  groups.length = 0;
+  const byKey = new Map();
+  products.forEach(p => {
+    const key = p.grp ? "g|" + p.cat + "|" + p.grp + "|" + p.city : "p|" + p.id;
+    let g = byKey.get(key);
+    if(!g){
+      g = {key, id:p.id, cat:p.cat, city:p.city, grp:p.grp, name:p.grp || p.name, sub:p.sub, image:p.image,
+           color:p.color, price:p.price, hit:false, new:false, items:[]};
+      byKey.set(key, g); groups.push(g);
+    }
+    g.items.push(p);
+    if(p.hit) g.hit = true;
+    if(p.new) g.new = true;
+    if(!g.image && p.image) g.image = p.image;
+    if(p.price < g.price) g.price = p.price;
+  });
+  groups.forEach(g => { g.multi = g.items.length > 1; g.stock = g.items.reduce((n, p) => n + p.stock, 0); });
+}
+const groupOf = id => groups.find(g => g.id === id) || groups.find(g => g.items.some(p => p.id === id));
+// какой вкус выбран внутри карточки
+function pickFlavor(g){
+  const chosen = g.items.find(p => p.id === S.fl);
+  return chosen || g.items.find(p => p.stock > 0) || g.items[0];
+}
 function applyCatalog(d){
   if(!d || !Array.isArray(d.items) || !Array.isArray(d.categories)) return false;
   if(d.tiers && typeof d.tiers === "object" && Number(d.tiers["1"]) > 0){
@@ -393,10 +424,11 @@ function applyCatalog(d){
     const st = it.stock ? it.stock[c.id] : null;
     if(st === null || st === undefined) return;                      // в этом городе товар не продаётся
     list.push({...(defaults[it.cat]||{}), puffs:it.puffs||"", strength:it.strength||"", desc:it.desc||"",
-      id:it.id*10+ci, pid:it.id, city:c.id, cat:it.cat, name:it.name, sub:it.sub||"", price:it.cat===LIQUID_CAT?LIQUID_TIERS[1]:Number(it.price)||0,
+      id:it.id*10+ci, pid:it.id, city:c.id, cat:it.cat, grp:it.grp||"", name:it.name, sub:it.sub||"", price:it.cat===LIQUID_CAT?LIQUID_TIERS[1]:Number(it.price)||0,
       color:it.color||"#9b6bff", image:imgUrl(it.image), hit:it.tag==="hit", new:it.tag==="new", stock:Math.max(0, Math.floor(Number(st)||0))});
   }));
   products.length = 0; products.push(...list);
+  buildGroups();
   categories.length = 0; categories.push(...d.categories.filter(c => list.some(p => p.cat === c)));
   if(S.cat !== "Всё" && !categories.includes(S.cat)) S.cat = "Всё";
   Object.keys(S.cart).forEach(id => {                                // убираем из корзины то, чего больше нет или что закончилось
@@ -427,7 +459,7 @@ const tg = window.Telegram && window.Telegram.WebApp;
 if (tg) { tg.ready(); tg.expand(); try{tg.setHeaderColor("#070304");tg.setBackgroundColor("#070304")}catch(e){} }
 const $ = s => document.querySelector(s);
 const escH = v => String(v==null?"":v).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
-const S = {tab:"home", cat:"Всё", q:"", sort:"asc", cart:{}, open:null, detail:null, isManager:false, orders:[]};
+const S = {tab:"home", cat:"Всё", q:"", sort:"asc", cart:{}, open:null, detail:null, fl:0, isManager:false, orders:[]};  // fl — выбранный вкус в карточке
 // Версия данных на устройстве. Пока значение на устройстве другое, история заказов один раз стирается (тестовые заказы).
 // Меняйте число только если снова хотите сбросить историю у всех: после запуска это сотрёт и настоящие заказы покупателей.
 const DATA_VERSION = "3";
@@ -458,15 +490,19 @@ function pic(p){
   const svg = svgs[p.cat] || svgs["Жижи"];
   return `<div class="pic${p.image?" has-img":""}">${svg}${p.image?`<img src="${p.image}" alt="${p.name}" loading="lazy" onerror="this.remove();this.parentNode&&0">`:""}</div>`;
 }
-function card(p){
-  return `<div class="card${p.stock === 0 ? " out" : ""}" data-card="${p.id}">
-   ${pic(p)}
-   <div class="name">${p.name}</div><div class="sub">${cityName(p.city)} · ${p.sub}</div>
-   <div class="foot"><div><div class="price">${money(p.price)}</div>${p.cat===LIQUID_CAT?`<div class="sub" style="margin:0 0 0 2px;font-size:11px">${p.stock!==undefined?stockTxt(p):"чем больше, тем дешевле"}</div>`:(p.stock!==undefined?`<div class="sub" style="margin:0 0 0 2px;font-size:11px">${stockTxt(p)}</div>`:"")}</div>
-   <button class="add" data-add="${p.id}" aria-label="В корзину">+</button></div></div>`;
+function card(g){
+  const p = g.items ? g : null;            // на входе всегда группа
+  const sub = g.multi ? g.items.length + " " + plural(g.items.length, "вкус", "вкуса", "вкусов") : g.sub;
+  return `<div class="card${g.stock === 0 ? " out" : ""}" data-card="${g.id}">
+   ${pic(g)}
+   <div class="name">${g.name}</div><div class="sub">${cityName(g.city)} · ${sub}</div>
+   <div class="foot"><div><div class="price">${money(g.price)}</div><div class="sub" style="margin:0 0 0 2px;font-size:11px">${stockTxt(g)}</div></div>
+   <button class="add" data-${g.multi ? "card" : "add"}="${g.id}" aria-label="${g.multi ? "Выбрать вкус" : "В корзину"}">${g.multi ? "›" : "+"}</button></div></div>`;
 }
+const plural = (n, a, b, c) => { const d = n % 100; if(d > 10 && d < 20) return c; const e = n % 10; return e === 1 ? a : e > 1 && e < 5 ? b : c; };
 function filtered(){
-  return products.filter(p=>inCat(p)&&p.name.toLowerCase().includes(S.q.toLowerCase()))
+  const q = S.q.toLowerCase();
+  return groups.filter(g => inCat(g) && (g.name.toLowerCase().includes(q) || g.items.some(p => p.name.toLowerCase().includes(q))))
     .sort((a,b)=>S.sort==="asc"?a.price-b.price:b.price-a.price);
 }
 const chips = () => categories.length < 2 ? "" : `<div class="chips">${["Всё",...categories].map(c=>`<button class="chip ${S.cat===c?"on":""}" data-cat="${c}">${c}</button>`).join("")}</div>`;
@@ -543,28 +579,28 @@ const views = {
   ${passOn() ? `<button class="city" data-go="pass" style="margin:0 0 4px"><span><b>Dark Pass</b><small>${PTS.loaded ? "Уровень " + PASS.level + " из " + PASS.max + (PASS.level >= PASS.max ? " · пасс пройден" : " · следующий за новый заказ") : "Уровни и подарки за заказы"}</small></span><i>›</i></button>` : ""}
   ${ORDER_ENDPOINT ? `<button class="city" data-go="reviews" style="margin:0 0 4px"><span><b>Отзывы покупателей</b><small id="rvsub">${REV.count ? "★ "+REV.avg.toFixed(1)+" · отзывов: "+REV.count : "Что говорят покупатели"}</small></span><i>›</i></button>` : ""}
   ${chips()}
-  ${(()=>{ const hits = products.filter(p=>p.hit&&inCat(p)), news = products.filter(p=>p.new&&inCat(p));
-    if(!hits.length && !news.length){ const all = products.filter(inCat); return all.length ? `<h2>${S.cat==="Всё"?"Все товары":"Все "+S.cat.toLowerCase()}</h2><div class="hs">${all.slice(0,10).map(card).join("")}</div>${all.length>10?`<button class="btn ghost" style="width:100%;margin-top:8px" data-go="catalog">Весь каталог (${all.length})</button>`:""}` : `<div class="info" style="text-align:center;margin-top:16px">Скоро здесь появятся товары.</div>`; }
+  ${(()=>{ const hits = groups.filter(p=>p.hit&&inCat(p)), news = groups.filter(p=>p.new&&inCat(p));
+    if(!hits.length && !news.length){ const all = groups.filter(inCat); return all.length ? `<h2>${S.cat==="Всё"?"Все товары":"Все "+S.cat.toLowerCase()}</h2><div class="hs">${all.slice(0,10).map(card).join("")}</div>${all.length>10?`<button class="btn ghost" style="width:100%;margin-top:8px" data-go="catalog">Весь каталог (${all.length})</button>`:""}` : `<div class="info" style="text-align:center;margin-top:16px">Скоро здесь появятся товары.</div>`; }
     return (hits.length?`<h2>Хиты продаж</h2><div class="hs">${hits.map(card).join("")}</div>`:"") + (news.length?`<h2>Новинки</h2><div class="hs">${news.map(card).join("")}</div>`:""); })()}`;
  },
  catalog(){
   const list = filtered();
   return `<h1>Каталог</h1><div style="height:14px"></div>
   <input class="search" id="q" placeholder="Что ищем?" value="${S.q}">${chips()}
-  <div class="row" style="margin:10px 4px 12px"><b>${list.length} товаров</b>
+  <div class="row" style="margin:10px 4px 12px"><b>${list.length} ${plural(list.length, "товар", "товара", "товаров")}</b>
   <select id="sort"><option value="asc" ${S.sort==="asc"?"selected":""}>Сначала дешёвые</option><option value="desc" ${S.sort==="desc"?"selected":""}>Сначала дорогие</option></select></div>
   <div class="grid">${list.map(card).join("")||'<p class="sub">Ничего не найдено</p>'}</div>`;
  },
  cities(){
-  if(!S.open) return `<h1>Города</h1><div style="height:14px"></div>` + cities.map(c=>`<button class="city" data-open="${c.id}"><span><b>${c.name}</b><small>${products.filter(p=>p.city===c.id).length ? products.filter(p=>p.city===c.id).length+" товаров в каталоге" : "Скоро в наличии"}</small></span><i>›</i></button>`).join("");
-  const list = products.filter(p=>p.city===S.open&&inCat(p));
+  if(!S.open) return `<h1>Города</h1><div style="height:14px"></div>` + cities.map(c=>`<button class="city" data-open="${c.id}"><span><b>${c.name}</b><small>${groups.filter(p=>p.city===c.id).length ? groups.filter(p=>p.city===c.id).length+" "+plural(groups.filter(p=>p.city===c.id).length,"товар","товара","товаров")+" в каталоге" : "Скоро в наличии"}</small></span><i>›</i></button>`).join("");
+  const list = groups.filter(p=>p.city===S.open&&inCat(p));
   return `<button class="back" data-open="">← Города</button><h1>${cityName(S.open)}</h1>${chips()}<div style="height:8px"></div>${list.length ? `<div class="grid">${list.map(card).join("")}</div>` : `<div class="info" style="text-align:center">Скоро здесь появятся товары.</div>`}`;
  },
  cart(){
   const items = Object.entries(S.cart);
   if(!items.length) return `<h1>Корзина</h1><div class="empty"><div class="bk-art">${basketArt()}</div><h2>Корзина пуста</h2><p>Выбери жижу — оформим за пару касаний.</p><button class="btn" data-go="catalog">Вернуться к товарам</button></div>`;
   return `<h1>Корзина</h1><p class="hint" style="margin:6px 2px 14px">Город заказа: <b>${cityName(cartCity())}</b></p>` + items.map(([id,q])=>{const p=products.find(x=>x.id==id);
-   return `<div class="line">${pic(p)}<div class="mid"><div class="name">${p.name}</div><div class="sub" style="font-weight:400;color:var(--mute)">${cityName(p.city)}</div><div class="sub">${p.cat===LIQUID_CAT?"":money(p.price*q)}</div></div>
+   return `<div class="line">${pic(p)}<div class="mid"><div class="name">${p.grp ? p.grp + " · " + p.name : p.name}</div><div class="sub" style="font-weight:400;color:var(--mute)">${cityName(p.city)}</div><div class="sub">${p.cat===LIQUID_CAT?"":money(p.price*q)}</div></div>
    <div class="qty"><button data-dec="${id}">−</button><b>${q}</b><button data-add="${id}">+</button></div></div>`}).join("")
    + (()=>{ const tt = totals(); let h = "";
      if(tt.liqQty) h += `<div class="brk"><span>Жижи · ${tt.liqQty} шт</span><b>${money(tt.liqSum)}</b></div>`;
@@ -1047,7 +1083,7 @@ const cartCity = () => { const ids = Object.keys(S.cart); return ids.length ? pr
 function addToCart(id){
   const pr = products.find(x=>x.id===id);
   if(pr && pr.stock !== undefined && (S.cart[id]||0) >= pr.stock){ toast(pr.stock ? "В наличии только "+pr.stock+" шт" : "Нет в наличии"); render(); return; }
-  if(cartCount() >= MAX_ITEMS){ toast("Максимум "+MAX_ITEMS+" товаров в заказе. Нужно больше? Свяжитесь с менеджером"); render(); return; } S.cart[id]=(S.cart[id]||0)+1; toast("В корзине, босс"); try{ if(tg&&tg.HapticFeedback) tg.HapticFeedback.impactOccurred("light") }catch(e){} render(); }
+  if(cartCount() >= MAX_ITEMS){ toast("Максимум "+MAX_ITEMS+" товаров в заказе. Нужно больше? Свяжитесь с менеджером"); render(); return; } S.cart[id]=(S.cart[id]||0)+1; toast(pr && pr.grp ? pr.name + " — в корзине" : "В корзине, босс"); try{ if(tg&&tg.HapticFeedback) tg.HapticFeedback.impactOccurred("light") }catch(e){} render(); }
 function tryAdd(id){
   const p = products.find(x=>x.id===id), cc = cartCity();
   if(cc && cc!==p.city){
@@ -1102,7 +1138,7 @@ async function submitOrder(){
   const pdisc = rw ? 0 : promoDiscNow(c, cartSum());
   const gross = cartSum()-rdisc-pdisc+ship, plan = ptsPlan(gross), useP = c.usePts==="1" && plan.k>0;
   const o = {n:(S.orders[0]?S.orders[0].n:0)+1, city, delivery:c.delivery, addr:c.addr, ship, total:gross-(useP?plan.disc:0), pay:c.pay, spent:useP?plan.spend:0, discount:useP?plan.disc:0, rewardName:rw?rw.name:"", rewardDisc:rdisc, promo:pdisc?c.promo:"", promoDisc:pdisc,
-    items:Object.entries(S.cart).map(([id,q])=>{const pp=products.find(p=>p.id==id);return {pid:pp.pid,name:pp.name+" ("+pp.sub+")",qty:q}}),
+    items:Object.entries(S.cart).map(([id,q])=>{const pp=products.find(p=>p.id==id);return {pid:pp.pid,name:(pp.grp?pp.grp+" · ":"")+pp.name+" ("+pp.sub+")",qty:q}}),
     name:c.name, contact:(c.ctype==="tg"?"Telegram ":"Тел. ")+c.contact, comment:c.comment,
     user:u?{id:u.id,username:u.username||"",first_name:u.first_name||""}:null,
     date:new Date().toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})};
@@ -1300,15 +1336,16 @@ document.addEventListener("click", async e => {
 loadReviews();
 
 function sheet(){
-  const p = products.find(x=>x.id===S.detail), el = $("#sheet");
+  const g = groupOf(S.detail), el = $("#sheet"), p = g ? pickFlavor(g) : null;
   try{ if(tg&&tg.BackButton){ p?tg.BackButton.show():tg.BackButton.hide() } }catch(e){}
   document.body.style.overflow = (p||S.co) ? "hidden" : "";
   el.className = p ? "on" : "";
   if(!p){ el.innerHTML = ""; return }
   const row = (k,v) => v ? `<div class="spec"><span>${k}</span><b>${v}</b></div>` : "";
   el.innerHTML = `<div class="bd" data-close></div><div class="sh"><button class="x" data-close aria-label="Закрыть">✕</button>${pic(p)}
-   <h1 class="dn">${p.name}</h1><p class="dc">${p.cat} · ${cityName(p.city)}</p><div class="dp">${money(p.price)}</div>${p.cat===LIQUID_CAT?`<p class="hint" style="margin-top:-4px">за 1 шт. Чем больше берёте, тем выгоднее (общая цена за набор):</p><div class="tiers">${Object.entries(LIQUID_TIERS).map(([n,s])=>`<span><b>${n} шт</b> ${s} €</span>`).join("")}</div>`:""}
-   ${row("Вид",p.sub)}${row("Крепость",p.strength)}${row("Количество тяг",p.puffs)}${row("В наличии",p.stock!==undefined?(p.stock===0?"нет":p.stock+" шт"):"")}
+   <h1 class="dn">${g.name}</h1><p class="dc">${p.cat} · ${cityName(p.city)}</p>
+   ${g.multi ? `<div class="flv">${g.items.map(f => `<button class="fl${f.id === p.id ? " on" : ""}${f.stock === 0 ? " out" : ""}" data-fl="${f.id}">${f.name}${f.stock === 0 ? " · нет" : ""}</button>`).join("")}</div>` : ""}<div class="dp">${money(p.price)}</div>${p.cat===LIQUID_CAT?`<p class="hint" style="margin-top:-4px">за 1 шт. Чем больше берёте, тем выгоднее (общая цена за набор):</p><div class="tiers">${Object.entries(LIQUID_TIERS).map(([n,s])=>`<span><b>${n} шт</b> ${s} €</span>`).join("")}</div>`:""}
+   ${g.multi ? row("Вкус", p.name) : ""}${row("Вид",p.sub)}${row("Крепость",p.strength)}${row("Количество тяг",p.puffs)}${row("В наличии",p.stock!==undefined?(p.stock===0?"нет":p.stock+" шт"):"")}
    <p class="desc">${p.desc||""}</p>${p.stock === 0
      ? `<button class="btn" style="width:100%;background:#2a1014;box-shadow:none;color:var(--mute)" disabled>Нет в наличии</button>`
      : `<button class="btn" style="width:100%" data-add="${p.id}">В корзину</button>`}</div>`;
@@ -1409,12 +1446,13 @@ function cancelOrder(n){
 }
 function toast(t){$("#ttx").textContent=t;const el=$("#toast");el.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove("show"),1400)}
 document.addEventListener("click",e=>{
-  const t=e.target.closest("[data-go],[data-cat],[data-add],[data-dec],[data-open],[data-support],[data-cancel],[data-card],[data-close],[data-prize]"); if(!t) return;
+  const t=e.target.closest("[data-go],[data-cat],[data-add],[data-dec],[data-open],[data-support],[data-cancel],[data-card],[data-close],[data-prize],[data-fl]"); if(!t) return;
   const d=t.dataset;
   if(d.prize){ const p = PTS.prizes.find(x=>x.code===d.prize); if(p){ const url = SUPPORT_LINK+"?text="+encodeURIComponent(prizeText(p)); if(tg && tg.openTelegramLink) tg.openTelegramLink(url); else window.open(url,"_blank"); } return; }
   if(d.go){S.tab=d.go;if(d.go==="cities")S.open=null;window.scrollTo(0,0);if(d.go==="profile"||d.go==="cases"||d.go==="pass")loadMe()}
   else if(d.cancel){cancelOrder(+d.cancel);return}
-  else if(d.card){S.detail=+d.card}
+  else if(d.fl){S.fl=+d.fl}
+  else if(d.card){S.detail=+d.card;S.fl=0}
   else if(d.close!==undefined){S.detail=null}
   else if(d.support!==undefined){openSupport();return}
   else if(d.open!==undefined){S.open=d.open||null;window.scrollTo(0,0)}
@@ -1423,6 +1461,7 @@ document.addEventListener("click",e=>{
   else if(d.dec){if(--S.cart[d.dec]<=0) delete S.cart[d.dec]}
   render();
 });
+buildGroups();                       // карточки из запасного списка, если каталог с сервера ещё не пришёл
 try{ const cc = JSON.parse(localStorage.getItem("dp_cat") || "null"); if(cc) applyCatalog(cc); }catch(e){}
 render();
 loadCatalog(true);
