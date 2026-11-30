@@ -36,6 +36,7 @@ a.link{color:#ff6b77;text-decoration:none;font-weight:600}
 .state{text-align:center;padding:60px 10px;color:var(--mute)}.state b{display:block;color:#fff;font:400 24px var(--drip);margin-bottom:8px;text-transform:uppercase}
 .btn{width:100%;margin-top:10px;padding:12px;border-radius:14px;background:var(--acc);color:#fff;border:0;font:600 14px var(--body);text-transform:uppercase;letter-spacing:.04em;box-shadow:0 0 18px #ff223366;cursor:pointer}
 .btn:disabled{opacity:.5}
+.btn.gh{background:none;border:1.5px solid var(--line);color:#ff6b77;box-shadow:none}
 .inp{width:100%;padding:13px 14px;margin-top:8px;border-radius:14px;border:1px solid var(--line);background:#0d0506;color:var(--ink);font:inherit}
 .gr{margin-bottom:6px}
 h2{font:400 20px var(--drip);text-transform:uppercase;margin:18px 0 10px}
@@ -69,6 +70,7 @@ code{background:#ffffff14;border-radius:6px;padding:1px 6px;letter-spacing:.08em
 // Адрес вашего сервера (тот же, что в магазине, но заканчивается на /panel)
 const API = "https://roy555.pythonanywhere.com/panel";
 
+const ORDACT = API.replace(/\/panel$/, "/panel/order");
 const COMPLETE = API.replace(/\/panel$/, "/complete"), PRIZES = API.replace(/\/panel$/, "/panel/prizes"), PRIZE_DONE = API.replace(/\/panel$/, "/prize_done");
 const GRANT = API.replace(/\/panel$/, "/grant"), POINTS = API.replace(/\/panel$/, "/panel/points");
 const tg = window.Telegram && window.Telegram.WebApp;
@@ -128,6 +130,29 @@ function card(o){
       } catch (e) { alert("Нет связи с сервером."); }
       b.disabled = false;
     };
+    c.append(b);
+  }
+  // отмена заказа и удаление отменённого
+  const act = async (btn, action, ask) => {
+    if (!confirm(ask)) return;
+    btn.disabled = true;
+    try {
+      const r = await fetch(ORDACT, {method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({initData: tg.initData, id: o.id, action})});
+      const j = await r.json().catch(() => ({}));
+      if (r.ok && j.ok) { load(page); return; }
+      alert(j.message || "Не получилось. Обновите список и попробуйте ещё раз.");
+    } catch (e) { alert("Нет связи с сервером."); }
+    btn.disabled = false;
+  };
+  if (o.status === "new") {
+    const b = el("button","btn gh","Отменить заказ");
+    b.onclick = () => act(b, "cancel", "Отменить заказ №" + o.id + "? Клиент получит сообщение, баллы и награда вернутся ему.");
+    c.append(b);
+  }
+  if (o.status === "cancelled") {
+    const b = el("button","btn gh","Удалить из списка");
+    b.onclick = () => act(b, "delete", "Удалить заказ №" + o.id + " навсегда? Он пропадёт из панели и из профиля клиента.");
     c.append(b);
   }
   return c;
