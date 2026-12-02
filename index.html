@@ -1161,6 +1161,7 @@ async function submitOrder(){
       const ac = new AbortController(), tm = setTimeout(()=>ac.abort(), 20000);   // не зависать навсегда при плохой связи
       let r; try{ r = await fetch(ORDER_ENDPOINT,{method:"POST",signal:ac.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({city:o.city,order:o,spend:o.spent,reward:rw?rw.id:0,promo:o.promo||"",cid:c.cid,initData:tg?tg.initData:""})}); } finally { clearTimeout(tm); }
       if(r.status===429){ c.sending = false; coRender(); toast("Слишком много заказов подряд. Подождите несколько минут или дождитесь ответа менеджера"); return; }
+      if(r.status===503){ c.sending = false; coRender(); toast("Идут технические работы. Попробуйте чуть позже"); return; }
       if(r.status===400 || r.status===413){ c.sending = false; coRender(); toast("Проверьте данные заказа: адрес, контакт, количество"); return; }
       if(r.status===409){ const jb = await r.clone().json().catch(()=>({})); if(jb.error==="bad promo" || jb.error==="promo and reward"){ c.sending = false; c.promo = ""; c.promoInfo = null; coRender(); toast(jb.message || "Промокод недоступен"); return; } }
       if(r.status===403){ const jb = await r.clone().json().catch(()=>({})); if(jb.error==="banned"){ c.sending = false; showBanned(); return; } }
@@ -1493,6 +1494,37 @@ if(canPts()) loadMe();        // сразу знаем уровень Dark Pass 
     body:JSON.stringify({type,initData:tg?tg.initData:"",platform:tg?(tg.platform||"tg"):"web"})}).catch(()=>{}) }catch(e){} };
   send("open");
   setInterval(()=>{ if(document.visibilityState==="visible") send("ping") }, 60000);
+})();
+  /* ===== Режим технических работ (флаг на сервере заказов, кнопка в админ-панели) ===== */
+(function(){
+  const el = document.createElement("div"); el.id = "mt";
+  el.innerHTML = `<div class="mw mt-mas"><img src="${MASCOT}" alt="Dark Puff"><span class="wm">DARK PUFF</span></div>
+    <p class="mt-q">Технические работы</p>
+    <h1 class="mt-t">Скоро вернёмся</h1>
+    <p class="mt-p">Извините, технические работы. Мы обновляем магазин и скоро вернёмся.</p>
+    <div class="mt-bar"><i></i></div>
+    <button class="btn ghost" type="button" id="mtRetry">Проверить снова</button>`;
+  document.body.appendChild(el);
+  let on = false, wasOn = false;
+  async function check(){
+    if(!ORDER_ENDPOINT) return;
+    try{
+      const r = await fetch(ORDER_ENDPOINT.replace(/\/order$/, "/status") + "?t=" + Date.now(), {cache:"no-store"});
+      if(!r.ok) return;
+      const j = await r.json();
+      const v = !!j.maintenance;
+      if(j.message) el.querySelector(".mt-p").textContent = j.message;
+      if(v === on) return;
+      if(!v && wasOn){ location.reload(); return; }
+      on = v; if(v) wasOn = true;
+      el.classList.toggle("on", v);
+      document.body.style.overflow = v ? "hidden" : "";
+    }catch(e){}
+  }
+  el.querySelector("#mtRetry").onclick = check;
+  check();
+  setInterval(check, 30000);
+  document.addEventListener("visibilitychange", () => { if(!document.hidden) check(); });
 })();
 const t0 = performance.now();
 (function progress(){
