@@ -301,6 +301,18 @@ transition:opacity .6s,transform .8s cubic-bezier(.2,1.4,.4,1)}
 .cs-slot.hit{border-color:var(--c);transform:translateY(-3px);box-shadow:0 0 18px color-mix(in srgb,var(--c) 40%,transparent)}
 .cs-foot{color:var(--mute);font-size:12px;opacity:.75;margin:0}
 @media (prefers-reduced-motion:reduce){.cs-rays{transition:none}}
+  /* ===== Технические работы ===== */
+#mt{position:fixed;inset:0;z-index:100;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px;background:#070304;overflow:hidden}
+#mt.on{display:flex}
+#mt:before{content:"";position:absolute;width:120vmax;height:120vmax;border-radius:50%;background:radial-gradient(circle,#ff223355 0,#7a0a1440 30%,transparent 62%);animation:pulse 3s ease-in-out infinite alternate}
+#mt>*{position:relative}
+.mt-mas{width:min(70vw,280px);animation:float 3s ease-in-out infinite alternate}
+.mt-q{font:600 12px var(--body);letter-spacing:.22em;text-transform:uppercase;color:#ff6b77;margin:0}
+.mt-t{margin:0;font:400 clamp(30px,10vw,44px)/1.05 var(--drip);text-transform:uppercase;color:#fff;text-shadow:0 0 10px #ff2233,0 0 28px #b0001a}
+.mt-p{color:var(--mute);max-width:300px;margin:0 0 6px}
+.mt-bar{width:min(60vw,220px);height:4px;border-radius:4px;background:#2a0f13;overflow:hidden;box-shadow:0 0 14px #ff223344}
+.mt-bar i{display:block;width:40%;height:100%;background:var(--acc);box-shadow:0 0 12px var(--acc);animation:mtbar 1.6s ease-in-out infinite alternate}
+@keyframes mtbar{from{margin-left:0}to{margin-left:60%}}
 </style>
 </head>
 <body>
