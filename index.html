@@ -301,7 +301,22 @@ transition:opacity .6s,transform .8s cubic-bezier(.2,1.4,.4,1)}
 .cs-slot.hit{border-color:var(--c);transform:translateY(-3px);box-shadow:0 0 18px color-mix(in srgb,var(--c) 40%,transparent)}
 .cs-foot{color:var(--mute);font-size:12px;opacity:.75;margin:0}
 @media (prefers-reduced-motion:reduce){.cs-rays{transition:none}}
-  /* ===== Технические работы ===== */
+/* ===== Акция (скидка на всё) ===== */
+.sale{position:relative;overflow:hidden;margin:8px 0 14px;padding:14px 16px 13px;border-radius:20px;border:1px solid #ff223366;background:linear-gradient(135deg,#1b060a,#2b0a11 55%,#11050a);box-shadow:0 0 26px #ff22331f,inset 0 0 44px #ff223310}
+.sale:before{content:"";position:absolute;right:-50px;top:-60px;width:210px;height:210px;border-radius:50%;background:radial-gradient(circle,#ff223355,transparent 65%);animation:pulse 3s ease-in-out infinite alternate;pointer-events:none}
+.sale>*{position:relative}
+.sl{display:flex;align-items:center;gap:10px}
+.sl-t{font:400 clamp(26px,8vw,34px)/1 var(--drip);text-transform:uppercase;color:#fff;text-shadow:0 0 10px #ff2233,0 0 26px #b0001a}
+.sl-p{margin-left:auto;padding:3px 10px;border-radius:999px;background:var(--acc);color:#fff;font:700 15px/1.5 var(--body);box-shadow:0 0 16px #ff2233aa}
+.sl-s{margin-top:7px;color:var(--mute);font-size:13px}
+.sl-c{margin-top:9px;display:inline-block;padding:4px 11px;border-radius:10px;border:1px solid #ff223355;background:#00000055;color:#ff939d;font-weight:600;font-size:13px;font-variant-numeric:tabular-nums}
+.sl-c:empty{display:none}
+.price s,.dp s,.tiers s{color:var(--mute);font-weight:400;text-decoration-color:var(--acc)}
+.price s{font-size:.8em;margin-right:5px}
+.dp s{font-size:.55em;margin-right:8px;vertical-align:middle}
+.tiers s{font-size:.9em;margin-right:4px}
+.r.sale-r b,.brk.sale-r b{color:var(--acc)}
+/* ===== Технические работы ===== */
 #mt{position:fixed;inset:0;z-index:100;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px;background:#070304;overflow:hidden}
 #mt.on{display:flex}
 #mt:before{content:"";position:absolute;width:120vmax;height:120vmax;border-radius:50%;background:radial-gradient(circle,#ff223355 0,#7a0a1440 30%,transparent 62%);animation:pulse 3s ease-in-out infinite alternate}
@@ -362,6 +377,21 @@ const categories = ["Жижи","Поды"];   // фильтр категорий
 // Здесь для 9 штук стоит 98 € (в вашей таблице её не было); поправьте при необходимости.
 const LIQUID_CAT = "Жижи";
 const LIQUID_TIERS = {1:20, 2:36, 3:51, 4:64, 5:75, 6:84, 7:91, 8:96, 9:98, 10:100};
+/* ===== Акция «скидка на всё». Данные приходят с сервера вместе с каталогом, включается и меняется в админ-панели. ===== */
+const SALE = {on:false, percent:0, title:"", text:"", until:"", left:0, at:Date.now()};
+const saleLeft = () => Math.max(0, (SALE.left||0) - Math.floor((Date.now()-SALE.at)/1000));
+const saleOn = () => !!SALE.on && SALE.percent > 0 && saleLeft() > 0;
+const saleCut = v => saleOn() ? Math.round(Number(v)*SALE.percent)/100 : 0;   // скидка в евро, как считает сервер
+const salePrice = v => Number(v) - saleCut(v);
+function saleClock(){                                                          // «1 д 06:12» до конца акции
+  let s = saleLeft(); if(!s) return "";
+  const d = Math.floor(s/86400); s -= d*86400;
+  const h = Math.floor(s/3600), m = Math.floor(s%3600/60);
+  return (d ? d + " д " : "") + String(h).padStart(2,"0") + ":" + String(m).padStart(2,"0") + (d ? "" : ":" + String(s%60).padStart(2,"0"));
+}
+const saleBar = () => !saleOn() ? "" : `<div class="sale"><div class="sl"><span class="sl-t">${escH(SALE.title)}</span><span class="sl-p">−${SALE.percent}%</span></div>
+  <div class="sl-s">${escH(SALE.text)} · до ${escH(SALE.until)}</div><div class="sl-c" data-saleclock>${saleClock()}</div></div>`;
+const salePriceHtml = v => saleOn() ? `<s>${money(v)}</s> ${money(salePrice(v))}` : money(v);
 // Картинки лежат в папке images рядом с index.html: images/<название-вкуса>.jpg (например images/berry-kiwi.jpg).
 // Elfliq 30 мл, крепость 5%. stock = сколько штук в наличии (нельзя заказать больше). Уберите stock, если лимита нет.
 // Картинка берётся из папки images по названию вкуса: images/<название-вкуса>.jpg (например images/apple-pear.jpg).
@@ -397,7 +427,7 @@ const cityName = id => cities.find(c=>c.id===id).name;
 // ===== КАТАЛОГ С СЕРВЕРА =====
 // Товары, цены, остатки и фото теперь меняются в админ-панели (вкладка «Каталог»). Список выше работает как запасной:
 // он нужен, только если сервер недоступен и на телефоне ещё нет сохранённой копии каталога.
-const imgUrl = u => !u ? null : /^(https?:|images\/)/.test(u) ? u : ORDER_ENDPOINT.replace(/\/order$/, u);
+const imgUrl = u => !u ? null : /^(https?:|data:|images\/)/.test(u) ? u : ORDER_ENDPOINT.replace(/\/order$/, u);
 // Карточка = бренд в одном городе. У товаров с одинаковым полем «бренд» одна карточка и один список вкусов.
 const groups = [];
 function buildGroups(){
@@ -431,6 +461,7 @@ function applyCatalog(d){
     Object.keys(LIQUID_TIERS).forEach(k => delete LIQUID_TIERS[k]);
     Object.entries(d.tiers).forEach(([k,v]) => { if(+k > 0 && +v > 0) LIQUID_TIERS[+k] = +v; });
   }
+  Object.assign(SALE, {on:false, percent:0, title:"", text:"", until:"", left:0}, d.sale || {}, {at:Date.now()});
   const list = [];
   d.items.forEach(it => cities.forEach((c, ci) => {
     const st = it.stock ? it.stock[c.id] : null;
@@ -508,7 +539,7 @@ function card(g){
   return `<div class="card${g.stock === 0 ? " out" : ""}" data-card="${g.id}">
    ${pic(g)}
    <div class="name">${g.name}</div><div class="sub">${cityName(g.city)} · ${sub}</div>
-   <div class="foot"><div><div class="price">${money(g.price)}</div><div class="sub" style="margin:0 0 0 2px;font-size:11px">${stockTxt(g)}</div></div>
+   <div class="foot"><div><div class="price">${salePriceHtml(g.price)}</div><div class="sub" style="margin:0 0 0 2px;font-size:11px">${stockTxt(g)}</div></div>
    <button class="add" data-${g.multi ? "card" : "add"}="${g.id}" aria-label="${g.multi ? "Выбрать вкус" : "В корзину"}">${g.multi ? "›" : "+"}</button></div></div>`;
 }
 const plural = (n, a, b, c) => { const d = n % 100; if(d > 10 && d < 20) return c; const e = n % 10; return e === 1 ? a : e > 1 && e < 5 ? b : c; };
@@ -587,6 +618,7 @@ const views = {
  home(){
   return `<div class="top"><div class="brand"><img class="av" src="${AVATAR}" alt=""><h1 class="logo">Dark Puff</h1></div><span class="age">18+</span></div>
   <div class="hero">${mas()}</div>
+  ${saleBar()}
   <button class="city" data-go="tasks" style="margin:6px 0 4px"><span><b>Задания</b><small>Как заработать скидки и подарки</small></span><i>›</i></button>
   ${passOn() ? `<button class="city" data-go="pass" style="margin:0 0 4px"><span><b>Dark Pass</b><small>${PTS.loaded ? "Уровень " + PASS.level + " из " + PASS.max + (PASS.level >= PASS.max ? " · пасс пройден" : " · следующий за новый заказ") : "Уровни и подарки за заказы"}</small></span><i>›</i></button>` : ""}
   ${ORDER_ENDPOINT ? `<button class="city" data-go="reviews" style="margin:0 0 4px"><span><b>Отзывы покупателей</b><small id="rvsub">${REV.count ? "★ "+REV.avg.toFixed(1)+" · отзывов: "+REV.count : "Что говорят покупатели"}</small></span><i>›</i></button>` : ""}
@@ -598,6 +630,7 @@ const views = {
  catalog(){
   const list = filtered();
   return `<h1>Каталог</h1><div style="height:14px"></div>
+  ${saleBar()}
   <input class="search" id="q" placeholder="Что ищем?" value="${S.q}">${chips()}
   <div class="row" style="margin:10px 4px 12px"><b>${list.length} ${plural(list.length, "товар", "товара", "товаров")}</b>
   <select id="sort"><option value="asc" ${S.sort==="asc"?"selected":""}>Сначала дешёвые</option><option value="desc" ${S.sort==="desc"?"selected":""}>Сначала дорогие</option></select></div>
@@ -612,13 +645,14 @@ const views = {
   const items = Object.entries(S.cart);
   if(!items.length) return `<h1>Корзина</h1><div class="empty"><div class="bk-art">${basketArt()}</div><h2>Корзина пуста</h2><p>Выбери жижу — оформим за пару касаний.</p><button class="btn" data-go="catalog">Вернуться к товарам</button></div>`;
   return `<h1>Корзина</h1><p class="hint" style="margin:6px 2px 14px">Город заказа: <b>${cityName(cartCity())}</b></p>` + items.map(([id,q])=>{const p=products.find(x=>x.id==id);
-   return `<div class="line">${pic(p)}<div class="mid"><div class="name">${p.grp ? p.grp + " · " + p.name : p.name}</div><div class="sub" style="font-weight:400;color:var(--mute)">${cityName(p.city)}</div><div class="sub">${p.cat===LIQUID_CAT?"":money(p.price*q)}</div></div>
+   return `<div class="line">${pic(p.image ? p : {...p, image:(groupOf(p.id)||{}).image})}<div class="mid"><div class="name">${p.grp ? p.grp + " · " + p.name : p.name}</div><div class="sub" style="font-weight:400;color:var(--mute)">${cityName(p.city)}</div><div class="sub">${p.cat===LIQUID_CAT?"":money(p.price*q)}</div></div>
    <div class="qty"><button data-dec="${id}">−</button><b>${q}</b><button data-add="${id}">+</button></div></div>`}).join("")
    + (()=>{ const tt = totals(); let h = "";
      if(tt.liqQty) h += `<div class="brk"><span>Жижи · ${tt.liqQty} шт</span><b>${money(tt.liqSum)}</b></div>`;
      if(tt.other && tt.liqQty) h += `<div class="brk"><span>Остальное</span><b>${money(tt.other)}</b></div>`;
      if(tt.saved > 0) h += `<div class="brk save"><span>Экономия на жижах</span><b>−${money(tt.saved)}</b></div>`;
-     return h; })() + `<div class="total"><span>Итого</span><span>${money(cartSum())}</span></div><button class="btn" style="width:100%" id="order">Оформить заказ</button>`
+     if(saleOn()) h += `<div class="brk sale-r"><span>${escH(SALE.title)} · −${SALE.percent}% на всё</span><b>−${money(saleCut(tt.sum))}</b></div>`;
+     return h; })() + `<div class="total"><span>Итого</span><span>${money(cartSum() - saleCut(cartSum()))}</span></div><button class="btn" style="width:100%" id="order">Оформить заказ</button>`
    + `<div class="limit ${cartCount()>=MAX_ITEMS?"on":""}"><p>Товаров в заказе: <b>${cartCount()} из ${MAX_ITEMS}</b>.<br>В одном заказе не больше ${MAX_ITEMS} товаров. Нужно больше? Свяжитесь с менеджером.</p><button class="btn ghost" style="width:100%" data-support>Написать менеджеру</button></div>`;
  },
  profile(){
@@ -1134,7 +1168,7 @@ function orderText(o){
   return ["🆕 Заказ №"+o.n+" · "+cityName(o.city),
    "Клиент: ID "+(u.id||"неизвестен (открыто вне Telegram)")+(u.username?" · @"+u.username:"")+(u.first_name?" · "+u.first_name:""),
    "", ...o.items.map(i=>"• "+i.name+" × "+i.qty), "",
-   o.delivery==="post"?"Доставка: "+o.addr:"Самовывоз", "Оплата: "+payName[o.pay], o.rewardName?"Награда: "+o.rewardName+(o.rewardDisc?" (−"+money(o.rewardDisc)+")":" (уточните вкус)"):undefined, o.promo?"Промокод: "+o.promo+" (−"+money(o.promoDisc)+")":undefined, o.spent?"Скидка баллами: −"+money(o.discount)+" (списано "+o.spent+" баллов)":undefined, "Итого: "+money(o.total),
+   o.delivery==="post"?"Доставка: "+o.addr:"Самовывоз", "Оплата: "+payName[o.pay], o.rewardName?"Награда: "+o.rewardName+(o.rewardDisc?" (−"+money(o.rewardDisc)+")":" (уточните вкус)"):undefined, o.saleDisc?"Акция "+o.sale+": −"+o.salePercent+"% (−"+money(o.saleDisc)+")":undefined, o.promo?"Промокод: "+o.promo+" (−"+money(o.promoDisc)+")":undefined, o.spent?"Скидка баллами: −"+money(o.discount)+" (списано "+o.spent+" баллов)":undefined, "Итого: "+money(o.total),
    "Контакт: "+o.contact, o.name?"Имя: "+o.name:undefined, o.comment?"Комментарий: "+o.comment:undefined].filter(x=>x!==undefined&&x!==null).join("\n");
 }
 function sendToManager(o){
@@ -1145,11 +1179,17 @@ async function submitOrder(){
   const c = S.co; if(c.sending) return;
   if(DEMO){ toast("Режим просмотра: заказ не отправляется"); return; }
   const city = c.city, ship = shipCost(), u = tgUser();
-  const rw = c.reward ? activeReward(c.reward) : null;
-  const rdisc = rw ? rewardDisc(c.reward, cartSum()) : 0;
-  const pdisc = rw ? 0 : promoDiscNow(c, cartSum());
-  const gross = cartSum()-rdisc-pdisc+ship, plan = ptsPlan(gross), useP = c.usePts==="1" && plan.k>0;
+  let rw = c.reward ? activeReward(c.reward) : null;
+  let rdisc = rw ? rewardDisc(c.reward, cartSum()) : 0;
+  let pdisc = rw ? 0 : promoDiscNow(c, cartSum());
+  let sdisc = saleCut(cartSum());
+  if(sdisc && sdisc >= rdisc + pdisc){        // акция выгоднее: награду и промокод не тратим (так же считает сервер)
+    if(rdisc){ rw = null; rdisc = 0; }        // бесплатная жижа/подик — не скидка, её оставляем
+    pdisc = 0;
+  } else sdisc = 0;
+  const gross = cartSum()-rdisc-pdisc-sdisc+ship, plan = ptsPlan(gross), useP = c.usePts==="1" && plan.k>0;
   const o = {n:(S.orders[0]?S.orders[0].n:0)+1, city, delivery:c.delivery, addr:c.addr, ship, total:gross-(useP?plan.disc:0), pay:c.pay, spent:useP?plan.spend:0, discount:useP?plan.disc:0, rewardName:rw?rw.name:"", rewardDisc:rdisc, promo:pdisc?c.promo:"", promoDisc:pdisc,
+    sale:sdisc?SALE.title:"", salePercent:sdisc?SALE.percent:0, saleDisc:sdisc,
     items:Object.entries(S.cart).map(([id,q])=>{const pp=products.find(p=>p.id==id);return {pid:pp.pid,name:(pp.grp?pp.grp+" · ":"")+pp.name+" ("+pp.sub+")",qty:q}}),
     name:c.name, contact:(c.ctype==="tg"?"Telegram ":"Тел. ")+c.contact, comment:c.comment,
     user:u?{id:u.id,username:u.username||"",first_name:u.first_name||""}:null,
@@ -1195,11 +1235,16 @@ function coRender(){
   if(c.delivery==="post") rows += `<div class="r"><span>Доставка</span><b>${ship?money(ship):"бесплатно"}</b></div>`;
   if(c.reward && !activeReward(c.reward)) c.reward = "";
   if(c.promo && c.promoInfo && cartSum() < c.promoInfo.min){ c.promo = ""; c.promoInfo = null; }
-  const rdisc = rewardDisc(c.reward, cartSum());
-  const pdisc = promoDiscNow(c, cartSum());
-  const gross = cartSum()-rdisc-pdisc+ship, plan = ptsPlan(gross);
+  const rdisc0 = rewardDisc(c.reward, cartSum());
+  const pdisc0 = promoDiscNow(c, cartSum());
+  const sdisc0 = saleCut(cartSum());
+  const useSale = sdisc0 > 0 && sdisc0 >= rdisc0 + pdisc0;   // акция не складывается: применяем то, что выгоднее
+  const rdisc = useSale ? 0 : rdisc0, pdisc = useSale ? 0 : pdisc0, sdisc = useSale ? sdisc0 : 0;
+  const gross = cartSum()-rdisc-pdisc-sdisc+ship, plan = ptsPlan(gross);
   if(!plan.k) c.usePts = "0";
   const disc = c.usePts==="1" ? plan.disc : 0;
+  if(sdisc) rows += `<div class="r sale-r"><span>${escH(SALE.title)} · −${SALE.percent}% на всё</span><b>−${money(sdisc)}</b></div>`;
+  if(useSale && (rdisc0 || pdisc0)) rows += `<div class="r"><span class="sub" style="font-weight:400">${rdisc0?"Награда":"Промокод"} не применён — акция выгоднее, он останется у вас</span><b></b></div>`;
   if(rdisc) rows += `<div class="r"><span>Награда: скидка −${activeReward(c.reward).percent}%</span><b>−${money(rdisc)}</b></div>`;
   if(pdisc) rows += `<div class="r"><span>Промокод ${escH(c.promo)}</span><b>−${money(pdisc)}</b></div>`;
   if(c.reward==="liquid") rows += `<div class="r"><span>Награда: бесплатная жидкость</span><b>🎁</b></div>`;
@@ -1355,9 +1400,10 @@ function sheet(){
   el.className = p ? "on" : "";
   if(!p){ el.innerHTML = ""; return }
   const row = (k,v) => v ? `<div class="spec"><span>${k}</span><b>${v}</b></div>` : "";
-  el.innerHTML = `<div class="bd" data-close></div><div class="sh"><button class="x" data-close aria-label="Закрыть">✕</button>${pic(p)}
+  // фото: своё у вкуса, иначе основное фото бренда — хватает одной картинки на всю карточку
+  el.innerHTML = `<div class="bd" data-close></div><div class="sh"><button class="x" data-close aria-label="Закрыть">✕</button>${pic(p.image ? p : {...p, image:g.image})}
    <h1 class="dn">${g.name}</h1><p class="dc">${p.cat} · ${cityName(p.city)}</p>
-   ${g.multi ? `<div class="flv">${g.items.map(f => `<button class="fl${f.id === p.id ? " on" : ""}${f.stock === 0 ? " out" : ""}" data-fl="${f.id}">${f.name}${f.stock === 0 ? " · нет" : ""}</button>`).join("")}</div>` : ""}<div class="dp">${money(p.price)}</div>${p.cat===LIQUID_CAT?`<p class="hint" style="margin-top:-4px">за 1 шт. Чем больше берёте, тем выгоднее (общая цена за набор):</p><div class="tiers">${Object.entries(LIQUID_TIERS).map(([n,s])=>`<span><b>${n} шт</b> ${s} €</span>`).join("")}</div>`:""}
+   ${g.multi ? `<div class="flv">${g.items.map(f => `<button class="fl${f.id === p.id ? " on" : ""}${f.stock === 0 ? " out" : ""}" data-fl="${f.id}">${f.name}${f.stock === 0 ? " · нет" : ""}</button>`).join("")}</div>` : ""}<div class="dp">${salePriceHtml(p.price)}</div>${p.cat===LIQUID_CAT?`<p class="hint" style="margin-top:-4px">за 1 шт. Чем больше берёте, тем выгоднее (общая цена за набор)${saleOn()?`, цены уже со скидкой ${SALE.percent}%`:""}:</p><div class="tiers">${Object.entries(LIQUID_TIERS).map(([n,s])=>`<span><b>${n} шт</b> ${saleOn()?`<s>${s} €</s> ${money(salePrice(s))}`:s+" €"}</span>`).join("")}</div>`:""}
    ${g.multi ? row("Вкус", p.name) : ""}${row("Вид",p.sub)}${row("Крепость",p.strength)}${row("Количество тяг",p.puffs)}${row("В наличии",p.stock!==undefined?(p.stock===0?"нет":p.stock+" шт"):"")}
    <p class="desc">${p.desc||""}</p>${p.stock === 0
      ? `<button class="btn" style="width:100%;background:#2a1014;box-shadow:none;color:var(--mute)" disabled>Нет в наличии</button>`
@@ -1495,7 +1541,14 @@ if(canPts()) loadMe();        // сразу знаем уровень Dark Pass 
   send("open");
   setInterval(()=>{ if(document.visibilityState==="visible") send("ping") }, 60000);
 })();
-  /* ===== Режим технических работ (флаг на сервере заказов, кнопка в админ-панели) ===== */
+/* ===== Часы акции: таймер тикает, а когда срок вышел — цены сами возвращаются к обычным ===== */
+setInterval(() => {
+  if(!SALE.on) return;
+  if(saleLeft() <= 0){ SALE.on = false; if(!S.co) render(); loadCatalog(true); return; }
+  document.querySelectorAll("[data-saleclock]").forEach(e => { const t = saleClock(); if(e.textContent !== t) e.textContent = t; });
+}, 1000);
+
+/* ===== Режим технических работ (флаг на сервере заказов, кнопка в админ-панели) ===== */
 (function(){
   const el = document.createElement("div"); el.id = "mt";
   el.innerHTML = `<div class="mw mt-mas"><img src="${MASCOT}" alt="Dark Puff"><span class="wm">DARK PUFF</span></div>
@@ -1526,6 +1579,7 @@ if(canPts()) loadMe();        // сразу знаем уровень Dark Pass 
   setInterval(check, 30000);
   document.addEventListener("visibilitychange", () => { if(!document.hidden) check(); });
 })();
+
 const t0 = performance.now();
 (function progress(){
   const f=$(".fillp"),p=$(".pct"),l=$(".led"); if(!f) return;
