@@ -301,6 +301,14 @@ transition:opacity .6s,transform .8s cubic-bezier(.2,1.4,.4,1)}
 .cs-slot.hit{border-color:var(--c);transform:translateY(-3px);box-shadow:0 0 18px color-mix(in srgb,var(--c) 40%,transparent)}
 .cs-foot{color:var(--mute);font-size:12px;opacity:.75;margin:0}
 @media (prefers-reduced-motion:reduce){.cs-rays{transition:none}}
+/* ===== Несколько вкусов в карточке: цветные квадратики ===== */
+.dots{display:flex;align-items:center;gap:5px;margin:7px 2px 0;flex-wrap:nowrap;overflow:hidden}
+.dot{width:15px;height:15px;flex:0 0 auto;padding:0;border-radius:5px;border:1px solid #ffffff26;background:var(--c);cursor:pointer;
+ box-shadow:0 0 8px color-mix(in srgb,var(--c) 55%,transparent);transition:transform .12s}
+.dot:active{transform:scale(.88)}
+.dot.out{opacity:.3;box-shadow:none}
+.dots .more{font-size:11px;color:var(--mute);margin-left:1px}
+.card.out .dots{opacity:.5}
 /* ===== Акция (скидка на всё) ===== */
 .sale{position:relative;overflow:hidden;margin:8px 0 14px;padding:14px 16px 13px;border-radius:20px;border:1px solid #ff223366;background:linear-gradient(135deg,#1b060a,#2b0a11 55%,#11050a);box-shadow:0 0 26px #ff22331f,inset 0 0 44px #ff223310}
 .sale:before{content:"";position:absolute;right:-50px;top:-60px;width:210px;height:210px;border-radius:50%;background:radial-gradient(circle,#ff223355,transparent 65%);animation:pulse 3s ease-in-out infinite alternate;pointer-events:none}
@@ -312,7 +320,8 @@ transition:opacity .6s,transform .8s cubic-bezier(.2,1.4,.4,1)}
 .sl-c{margin-top:9px;display:inline-block;padding:4px 11px;border-radius:10px;border:1px solid #ff223355;background:#00000055;color:#ff939d;font-weight:600;font-size:13px;font-variant-numeric:tabular-nums}
 .sl-c:empty{display:none}
 .price s,.dp s,.tiers s{color:var(--mute);font-weight:400;text-decoration-color:var(--acc)}
-.price s{font-size:.8em;margin-right:5px}
+.price s{display:block;font-size:12px;line-height:1.2;margin:0 0 1px}
+.price{white-space:nowrap}
 .dp s{font-size:.55em;margin-right:8px;vertical-align:middle}
 .tiers s{font-size:.9em;margin-right:4px}
 .r.sale-r b,.brk.sale-r b{color:var(--acc)}
@@ -533,13 +542,19 @@ function pic(p){
   const svg = svgs[p.cat] || svgs["Жижи"];
   return `<div class="pic${p.image?" has-img":""}">${svg}${p.image?`<img src="${p.image}" alt="${p.name}" loading="lazy" onerror="this.remove();this.parentNode&&0">`:""}</div>`;
 }
+/* Квадратики под карточкой: цвет каждого вкуса, нажал — открылся сразу он */
+function dots(g){
+  const max = 6, rest = g.items.length - max;
+  return `<div class="dots">${g.items.slice(0, max).map(f =>
+    `<button class="dot${f.stock === 0 ? " out" : ""}" style="--c:${f.color || "#9b6bff"}" data-pick="${g.id}:${f.id}" title="${escH(f.name)}" aria-label="${escH(f.name)}"></button>`).join("")}${rest > 0 ? `<span class="more">+${rest}</span>` : ""}</div>`;
+}
 function card(g){
   const p = g.items ? g : null;            // на входе всегда группа
   const sub = g.multi ? g.items.length + " " + plural(g.items.length, "вкус", "вкуса", "вкусов") : g.sub;
   return `<div class="card${g.stock === 0 ? " out" : ""}" data-card="${g.id}">
    ${pic(g)}
-   <div class="name">${g.name}</div><div class="sub">${cityName(g.city)} · ${sub}</div>
-   <div class="foot"><div><div class="price">${salePriceHtml(g.price)}</div><div class="sub" style="margin:0 0 0 2px;font-size:11px">${stockTxt(g)}</div></div>
+   <div class="name">${g.name}</div><div class="sub">${cityName(g.city)} · ${sub}</div>${g.multi ? dots(g) : ""}
+   <div class="foot"><div><div class="price">${saleOn() ? `<s>${money(g.price)}</s>` : ""}${money(salePrice(g.price))}</div><div class="sub" style="margin:0 0 0 2px;font-size:11px">${stockTxt(g)}</div></div>
    <button class="add" data-${g.multi ? "card" : "add"}="${g.id}" aria-label="${g.multi ? "Выбрать вкус" : "В корзину"}">${g.multi ? "›" : "+"}</button></div></div>`;
 }
 const plural = (n, a, b, c) => { const d = n % 100; if(d > 10 && d < 20) return c; const e = n % 10; return e === 1 ? a : e > 1 && e < 5 ? b : c; };
@@ -1505,11 +1520,12 @@ function cancelOrder(n){
 }
 function toast(t){$("#ttx").textContent=t;const el=$("#toast");el.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove("show"),1400)}
 document.addEventListener("click",e=>{
-  const t=e.target.closest("[data-go],[data-cat],[data-add],[data-dec],[data-open],[data-support],[data-cancel],[data-card],[data-close],[data-prize],[data-fl]"); if(!t) return;
+  const t=e.target.closest("[data-go],[data-cat],[data-add],[data-dec],[data-open],[data-support],[data-cancel],[data-card],[data-close],[data-prize],[data-fl],[data-pick]"); if(!t) return;
   const d=t.dataset;
   if(d.prize){ const p = PTS.prizes.find(x=>x.code===d.prize); if(p){ const url = SUPPORT_LINK+"?text="+encodeURIComponent(prizeText(p)); if(tg && tg.openTelegramLink) tg.openTelegramLink(url); else window.open(url,"_blank"); } return; }
   if(d.go){S.tab=d.go;if(d.go==="cities")S.open=null;window.scrollTo(0,0);if(d.go==="profile"||d.go==="cases"||d.go==="pass")loadMe()}
   else if(d.cancel){cancelOrder(+d.cancel);return}
+  else if(d.pick){const [gid,fid]=d.pick.split(":");S.detail=+gid;S.fl=+fid}   // квадратик под карточкой: сразу этот вкус
   else if(d.fl){S.fl=+d.fl}
   else if(d.card){S.detail=+d.card;S.fl=0}
   else if(d.close!==undefined){S.detail=null}
